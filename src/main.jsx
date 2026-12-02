@@ -14,6 +14,8 @@ const queryClient = new QueryClient({
     queries: {
       staleTime: 60 * 1000,
       refetchOnWindowFocus: false,
+      retry: (failureCount, error) =>
+        error?.response?.status >= 500 ? false : failureCount < 1,
     },
   },
 });
