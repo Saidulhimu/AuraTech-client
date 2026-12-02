@@ -1,255 +1,305 @@
-import { useEffect } from 'react';
+import { useState } from 'react';
 import { useForm } from 'react-hook-form';
-import useAuth from '../../../hooks/useAuth'; 
-import axios from 'axios';
-import Swal from 'sweetalert2';
+import { FiPlus, FiTrash2, FiUpload } from 'react-icons/fi';
+import toast from 'react-hot-toast';
+import useAuth from '../../../hooks/useAuth';
+import axiosSecure from '../../../api/axiosSecure';
+import { PRODUCT_CATEGORIES } from '../../../constants/catalog';
+import { uploadImageToImgBB } from '../../../utils/uploadImage';
 
 const AddProducts = () => {
   const { user } = useAuth();
+  const [uploading, setUploading] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [specs, setSpecs] = useState([{ key: '', value: '' }]);
 
   const {
     register,
     handleSubmit,
     setValue,
+    watch,
+    reset,
     formState: { errors },
-    reset
-  } = useForm();
+  } = useForm({
+    defaultValues: {
+      warranty: '1 Year Official Warranty',
+    },
+  });
 
-  // Auth Context থেকে User Email আসার পর সেশনে Auto fill করবে
-  useEffect(() => {
-    if (user?.email) {
-      setValue('sellerEmail', user.email);
+  const imageUrl = watch('imageUrl');
+
+  const handleFileUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploading(true);
+    try {
+      const url = await uploadImageToImgBB(file);
+      setValue('imageUrl', url, { shouldValidate: true });
+      toast.success('Image uploaded to ImgBB');
+    } catch (error) {
+      toast.error(error.message || 'Image upload failed');
+    } finally {
+      setUploading(false);
     }
-  }, [user, setValue]);
+  };
 
-  const onSubmit = (data) => {
-    const product = {
-      title: data.title,
-      brand: data.brand,
-      price: parseFloat(data.price),
-      stock: parseInt(data.stock),
-      category: data.category,
-      description: data.description,
-      sellerEmail: user?.email || data.sellerEmail,
-      imageUrl: data.imageUrl
-    };
+  const addSpecRow = () => setSpecs((prev) => [...prev, { key: '', value: '' }]);
+  const removeSpecRow = (idx) =>
+    setSpecs((prev) => prev.filter((_, i) => i !== idx));
+  const updateSpecRow = (idx, field, val) =>
+    setSpecs((prev) =>
+      prev.map((row, i) => (i === idx ? { ...row, [field]: val } : row))
+    );
 
-    const token = localStorage.getItem('access-token');
-
-    axios.post('http://localhost:4000/add-products', product, {
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
-    })
-    .then((res) => {
-      if (res.data.insertedId) {
-        Swal.fire({
-          title: 'Success!',
-          text: 'Product added successfully.',
-          icon: 'success',
-          confirmButtonColor: '#6366f1',
-          background: '#131b2e',
-          color: '#fff'
-        });
-        reset();
-        if (user?.email) {
-          setValue('sellerEmail', user.email);
+  const onSubmit = async (data) => {
+    setSubmitting(true);
+    try {
+      const specsObj = specs.reduce((acc, row) => {
+        if (row.key.trim() && row.value.trim()) {
+          acc[row.key.trim()] = row.value.trim();
         }
-      }
-    })
-    .catch((error) => {
-      console.error('Error adding product:', error);
-      const errorMsg = error.response?.data?.message || 'Failed to add product. Please check backend server.';
-      
-      Swal.fire({
-        title: 'Error!',
-        text: errorMsg,
-        icon: 'error',
-        confirmButtonColor: '#ef4444',
-        background: '#131b2e',
-        color: '#fff'
+        return acc;
+      }, {});
+
+      await axiosSecure.post('/api/products', {
+        title: data.title,
+        brand: data.brand,
+        price: Number(data.price),
+        stock: Number(data.stock),
+        category: data.category,
+        warranty: data.warranty,
+        imageUrl: data.imageUrl,
+        description: data.description,
+        specs: specsObj,
       });
-    });
+
+      toast.success('Product published to catalog');
+      reset({ warranty: '1 Year Official Warranty' });
+      setSpecs([{ key: '', value: '' }]);
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Failed to publish product');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
-    <div className="w-full min-h-screen py-3 px-2 sm:px-6 sm:py-6 lg:px-8">
-      <div className="max-w-4xl mx-auto">
-        <div className="bg-[#131b2e] border border-slate-800/80 rounded-xl sm:rounded-2xl p-4 sm:p-8 md:p-10 shadow-2xl backdrop-blur-md">
-          
-          {/* Header Section */}
-          <div className="mb-6 sm:mb-8 border-b border-slate-800/80 pb-4 sm:pb-6">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] sm:text-xs font-semibold text-indigo-400 bg-indigo-950/60 border border-indigo-800/50 rounded-full mb-2.5">
-              <span className="w-2 h-2 rounded-full bg-indigo-400 animate-pulse"></span>
-              AuraTech Inventory Management
-            </span>
-            <h1 className="text-xl sm:text-2xl md:text-3xl font-extrabold text-white tracking-tight">
-              Add New Product
-            </h1>
-            <p className="text-slate-400 text-xs sm:text-sm mt-1">
-              Enter details below to publish a new product item to the store catalog.
-            </p>
+    <div className="max-w-3xl space-y-6">
+      <div>
+        <h1 className="text-2xl font-bold text-zinc-100">Add New Product</h1>
+        <p className="text-sm text-zinc-400 mt-1">
+          Publishing as <span className="text-zinc-200">{user?.email}</span>
+        </p>
+      </div>
+
+      <form
+        onSubmit={handleSubmit(onSubmit)}
+        className="bg-zinc-900 border border-zinc-800 rounded-xl p-6 space-y-5"
+      >
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label className="block text-xs font-medium text-zinc-300 mb-1.5">
+              Product Title *
+            </label>
+            <input
+              type="text"
+              placeholder="e.g. Keychron K2 Pro Mechanical Keyboard"
+              {...register('title', { required: 'Title is required', minLength: 3 })}
+              className="w-full bg-zinc-950 border border-zinc-800 focus:border-indigo-500 rounded-lg px-3.5 py-2.5 text-sm text-zinc-100 focus:outline-none"
+            />
+            {errors.title && (
+              <p className="text-rose-400 text-xs mt-1">{errors.title.message}</p>
+            )}
           </div>
 
-          {/* Product Form */}
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4 sm:space-y-6">
-            
-            {/* Title & Brand */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
-              <div>
-                <label className="block text-xs sm:text-sm font-medium text-slate-300 mb-1.5 sm:mb-2">
-                  Product Title <span className="text-indigo-400">*</span>
-                </label>
-                <input
-                  type="text"
-                  placeholder="e.g. Samsung Galaxy S24 Ultra"
-                  {...register('title', { required: 'Product title is required' })}
-                  className="w-full bg-[#1a233a] border border-slate-700/60 rounded-lg sm:rounded-xl px-3.5 py-2.5 sm:px-4 sm:py-3 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition-all duration-200"
-                />
-                {errors.title && (
-                  <p className="text-rose-400 text-[11px] sm:text-xs mt-1 font-medium">{errors.title.message}</p>
-                )}
-              </div>
-
-              <div>
-                <label className="block text-xs sm:text-sm font-medium text-slate-300 mb-1.5 sm:mb-2">
-                  Brand <span className="text-indigo-400">*</span>
-                </label>
-                <input
-                  type="text"
-                  placeholder="e.g. Samsung"
-                  {...register('brand', { required: 'Brand name is required' })}
-                  className="w-full bg-[#1a233a] border border-slate-700/60 rounded-lg sm:rounded-xl px-3.5 py-2.5 sm:px-4 sm:py-3 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition-all duration-200"
-                />
-                {errors.brand && (
-                  <p className="text-rose-400 text-[11px] sm:text-xs mt-1 font-medium">{errors.brand.message}</p>
-                )}
-              </div>
-            </div>
-
-            {/* Price & Stock */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
-              <div>
-                <label className="block text-xs sm:text-sm font-medium text-slate-300 mb-1.5 sm:mb-2">
-                  Price (BDT / Taka) <span className="text-indigo-400">*</span>
-                </label>
-                <input
-                  type="number"
-                  step="0.01"
-                  placeholder="0.00"
-                  {...register('price', {
-                    required: 'Price is required',
-                    min: { value: 0, message: 'Price cannot be negative' }
-                  })}
-                  className="w-full bg-[#1a233a] border border-slate-700/60 rounded-lg sm:rounded-xl px-3.5 py-2.5 sm:px-4 sm:py-3 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition-all duration-200"
-                />
-                {errors.price && (
-                  <p className="text-rose-400 text-[11px] sm:text-xs mt-1 font-medium">{errors.price.message}</p>
-                )}
-              </div>
-
-              <div>
-                <label className="block text-xs sm:text-sm font-medium text-slate-300 mb-1.5 sm:mb-2">
-                  Stock Quantity <span className="text-indigo-400">*</span>
-                </label>
-                <input
-                  type="number"
-                  placeholder="e.g. 50"
-                  {...register('stock', {
-                    required: 'Stock quantity is required',
-                    min: { value: 0, message: 'Stock quantity cannot be negative' }
-                  })}
-                  className="w-full bg-[#1a233a] border border-slate-700/60 rounded-lg sm:rounded-xl px-3.5 py-2.5 sm:px-4 sm:py-3 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition-all duration-200"
-                />
-                {errors.stock && (
-                  <p className="text-rose-400 text-[11px] sm:text-xs mt-1 font-medium">{errors.stock.message}</p>
-                )}
-              </div>
-            </div>
-
-            {/* Category & Seller Email */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
-              <div>
-                <label className="block text-xs sm:text-sm font-medium text-slate-300 mb-1.5 sm:mb-2">
-                  Category <span className="text-indigo-400">*</span>
-                </label>
-                <select
-                  {...register('category', { required: 'Please select a category' })}
-                  className="w-full bg-[#1a233a] border border-slate-700/60 rounded-lg sm:rounded-xl px-3.5 py-2.5 sm:px-4 sm:py-3 text-sm text-slate-100 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition-all duration-200"
-                >
-                  <option value="" className="bg-[#131b2e] text-slate-400">Select Category</option>
-                  <option value="Mobile" className="bg-[#131b2e] text-slate-100">Mobile</option>
-                  <option value="Laptop" className="bg-[#131b2e] text-slate-100">Laptop</option>
-                  <option value="Audio" className="bg-[#131b2e] text-slate-100">Audio</option>
-                  <option value="Wearables" className="bg-[#131b2e] text-slate-100">Wearables</option>
-                  <option value="Accessories" className="bg-[#131b2e] text-slate-100">Accessories</option>
-                </select>
-                {errors.category && (
-                  <p className="text-rose-400 text-[11px] sm:text-xs mt-1 font-medium">{errors.category.message}</p>
-                )}
-              </div>
-
-              <div>
-                <label className="block text-xs sm:text-sm font-medium text-slate-300 mb-1.5 sm:mb-2">
-                  Seller Email
-                </label>
-                <input
-                  type="email"
-                  readOnly
-                  {...register('sellerEmail')}
-                  className="w-full bg-[#0e1424] border border-slate-800 text-slate-400 rounded-lg sm:rounded-xl px-3.5 py-2.5 sm:px-4 sm:py-3 text-sm cursor-not-allowed outline-none select-none"
-                />
-                <p className="text-[10px] sm:text-[11px] text-slate-500 mt-1">
-                  Read-only field attached to active user session.
-                </p>
-              </div>
-            </div>
-
-            {/* Image URL */}
-            <div>
-              <label className="block text-xs sm:text-sm font-medium text-slate-300 mb-1.5 sm:mb-2">
-                Image URL
-              </label>
-              <input
-                type="url"
-                placeholder="https://example.com/image.jpg"
-                {...register('imageUrl')}
-                className="w-full bg-[#1a233a] border border-slate-700/60 rounded-lg sm:rounded-xl px-3.5 py-2.5 sm:px-4 sm:py-3 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition-all duration-200"
-              />
-            </div>
-
-            {/* Description */}
-            <div>
-              <label className="block text-xs sm:text-sm font-medium text-slate-300 mb-1.5 sm:mb-2">
-                Product Description <span className="text-indigo-400">*</span>
-              </label>
-              <textarea
-                rows="4"
-                placeholder="Write comprehensive product details, key specifications, and features..."
-                {...register('description', { required: 'Description is required' })}
-                className="w-full bg-[#1a233a] border border-slate-700/60 rounded-lg sm:rounded-xl px-3.5 py-2.5 sm:px-4 sm:py-3 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition-all duration-200 resize-none"
-              ></textarea>
-              {errors.description && (
-                <p className="text-rose-400 text-[11px] sm:text-xs mt-1 font-medium">{errors.description.message}</p>
-              )}
-            </div>
-
-            {/* Submit Button */}
-            <div className="pt-2">
-              <button
-                type="submit"
-                className="w-full bg-gradient-to-r from-indigo-600 to-indigo-500 hover:from-indigo-500 hover:to-indigo-400 text-white font-semibold py-3 sm:py-3.5 text-sm sm:text-base rounded-lg sm:rounded-xl transition-all duration-200 shadow-lg shadow-indigo-600/25 hover:shadow-indigo-600/40 active:scale-[0.98] flex items-center justify-center gap-2"
-              >
-                <svg className="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4v16m8-8H4" />
-                </svg>
-                Add Product
-              </button>
-            </div>
-
-          </form>
+          <div>
+            <label className="block text-xs font-medium text-zinc-300 mb-1.5">
+              Brand *
+            </label>
+            <input
+              type="text"
+              placeholder="e.g. Keychron"
+              {...register('brand', { required: 'Brand is required' })}
+              className="w-full bg-zinc-950 border border-zinc-800 focus:border-indigo-500 rounded-lg px-3.5 py-2.5 text-sm text-zinc-100 focus:outline-none"
+            />
+            {errors.brand && (
+              <p className="text-rose-400 text-xs mt-1">{errors.brand.message}</p>
+            )}
+          </div>
         </div>
-      </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div>
+            <label className="block text-xs font-medium text-zinc-300 mb-1.5">
+              Category *
+            </label>
+            <select
+              {...register('category', { required: 'Select a category' })}
+              className="w-full bg-zinc-950 border border-zinc-800 focus:border-indigo-500 rounded-lg px-3.5 py-2.5 text-sm text-zinc-100 focus:outline-none"
+            >
+              <option value="">Select Category</option>
+              {PRODUCT_CATEGORIES.map((cat) => (
+                <option key={cat} value={cat}>
+                  {cat}
+                </option>
+              ))}
+            </select>
+            {errors.category && (
+              <p className="text-rose-400 text-xs mt-1">{errors.category.message}</p>
+            )}
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-zinc-300 mb-1.5">
+              Price (BDT) *
+            </label>
+            <input
+              type="number"
+              step="1"
+              min="1"
+              {...register('price', { required: 'Price is required', min: 1 })}
+              className="w-full bg-zinc-950 border border-zinc-800 focus:border-indigo-500 rounded-lg px-3.5 py-2.5 text-sm text-zinc-100 focus:outline-none"
+            />
+            {errors.price && (
+              <p className="text-rose-400 text-xs mt-1">{errors.price.message}</p>
+            )}
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-zinc-300 mb-1.5">
+              Stock Quantity *
+            </label>
+            <input
+              type="number"
+              min="0"
+              {...register('stock', { required: 'Stock is required', min: 0 })}
+              className="w-full bg-zinc-950 border border-zinc-800 focus:border-indigo-500 rounded-lg px-3.5 py-2.5 text-sm text-zinc-100 focus:outline-none"
+            />
+            {errors.stock && (
+              <p className="text-rose-400 text-xs mt-1">{errors.stock.message}</p>
+            )}
+          </div>
+        </div>
+
+        {/* Image Upload (ImgBB) + Direct URL */}
+        <div className="space-y-2">
+          <label className="block text-xs font-medium text-zinc-300">
+            Product Image (Upload via ImgBB or paste URL) *
+          </label>
+          <div className="flex flex-col sm:flex-row gap-3">
+            <label className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-zinc-950 border border-zinc-800 hover:border-indigo-500 rounded-lg text-xs font-medium text-zinc-200 cursor-pointer shrink-0">
+              <FiUpload className="w-4 h-4 text-indigo-400" />
+              {uploading ? 'Uploading...' : 'Upload Image'}
+              <input
+                type="file"
+                accept="image/*"
+                onChange={handleFileUpload}
+                className="hidden"
+              />
+            </label>
+
+            <input
+              type="url"
+              placeholder="https://i.ibb.co/..."
+              {...register('imageUrl', { required: 'Product image URL is required' })}
+              className="flex-1 bg-zinc-950 border border-zinc-800 focus:border-indigo-500 rounded-lg px-3.5 py-2.5 text-sm text-zinc-100 focus:outline-none"
+            />
+          </div>
+          {errors.imageUrl && (
+            <p className="text-rose-400 text-xs">{errors.imageUrl.message}</p>
+          )}
+          {imageUrl && (
+            <img
+              src={imageUrl}
+              alt="Preview"
+              className="w-28 h-28 rounded-lg object-cover border border-zinc-800 mt-2"
+            />
+          )}
+        </div>
+
+        <div>
+          <label className="block text-xs font-medium text-zinc-300 mb-1.5">
+            Warranty
+          </label>
+          <input
+            type="text"
+            {...register('warranty')}
+            className="w-full bg-zinc-950 border border-zinc-800 focus:border-indigo-500 rounded-lg px-3.5 py-2.5 text-sm text-zinc-100 focus:outline-none"
+          />
+        </div>
+
+        {/* Technical Specs */}
+        <div className="space-y-2">
+          <div className="flex items-center justify-between">
+            <label className="text-xs font-medium text-zinc-300">
+              Specifications (Optional)
+            </label>
+            <button
+              type="button"
+              onClick={addSpecRow}
+              className="inline-flex items-center gap-1 text-xs text-indigo-400 hover:underline"
+            >
+              <FiPlus className="w-3.5 h-3.5" />
+              Add Spec
+            </button>
+          </div>
+          <div className="space-y-2">
+            {specs.map((row, idx) => (
+              <div key={idx} className="flex gap-2">
+                <input
+                  type="text"
+                  placeholder="Key (e.g. Connectivity)"
+                  value={row.key}
+                  onChange={(e) => updateSpecRow(idx, 'key', e.target.value)}
+                  className="flex-1 bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-2 text-xs text-zinc-100"
+                />
+                <input
+                  type="text"
+                  placeholder="Value (e.g. Bluetooth 5.1 / USB-C)"
+                  value={row.value}
+                  onChange={(e) => updateSpecRow(idx, 'value', e.target.value)}
+                  className="flex-1 bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-2 text-xs text-zinc-100"
+                />
+                {specs.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => removeSpecRow(idx)}
+                    className="p-2 text-zinc-500 hover:text-rose-400"
+                  >
+                    <FiTrash2 className="w-4 h-4" />
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div>
+          <label className="block text-xs font-medium text-zinc-300 mb-1.5">
+            Description *
+          </label>
+          <textarea
+            rows={4}
+            placeholder="Write accurate product specifications, what's in the box, and compatibility..."
+            {...register('description', {
+              required: 'Description is required',
+              minLength: { value: 10, message: 'Minimum 10 characters' },
+            })}
+            className="w-full bg-zinc-950 border border-zinc-800 focus:border-indigo-500 rounded-lg px-3.5 py-2.5 text-sm text-zinc-100 focus:outline-none resize-none"
+          />
+          {errors.description && (
+            <p className="text-rose-400 text-xs mt-1">{errors.description.message}</p>
+          )}
+        </div>
+
+        <button
+          type="submit"
+          disabled={submitting || uploading}
+          className="w-full py-3 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-sm font-semibold rounded-lg transition-colors"
+        >
+          {submitting ? 'Publishing...' : 'Publish Product'}
+        </button>
+      </form>
     </div>
   );
 };

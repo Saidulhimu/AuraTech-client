@@ -1,330 +1,272 @@
-import { useEffect, useState, useMemo } from 'react';
-import useAuth from '../../../hooks/useAuth';
-import axios from 'axios';
+import { useMemo, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { FiEdit2, FiTrash2, FiX } from 'react-icons/fi';
 import Swal from 'sweetalert2';
+import toast from 'react-hot-toast';
+import axiosSecure from '../../../api/axiosSecure';
+import { PRODUCT_CATEGORIES } from '../../../constants/catalog';
+import Loading from '../../Loading';
 
 const Myproducts = () => {
-  const { user } = useAuth();
-  const [products, setProducts] = useState([]);
-  const [loading, setLoading] = useState(true);
-
-  // Search, Filter & Sort States
+  const queryClient = useQueryClient();
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('All');
-  const [sortBy, setSortBy] = useState('default');
+  const [editingProduct, setEditingProduct] = useState(null);
+  const [savingEdit, setSavingEdit] = useState(false);
 
-  // Fetch Seller Products
-  useEffect(() => {
-    const token = localStorage.getItem('access-token');
+  const { data: products = [], isLoading } = useQuery({
+    queryKey: ['sellerProducts'],
+    queryFn: async () => {
+      const res = await axiosSecure.get('/api/products/seller/my');
+      return res.data;
+    },
+  });
 
-    if (user?.email && token) {
-      axios
-        .get('http://localhost:4000/my-products', {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        })
-        .then((res) => {
-          setProducts(res.data);
-          setLoading(false);
-        })
-        .catch((err) => {
-          console.error('Error fetching products:', err);
-          setLoading(false);
-        });
-    }
-  }, [user]);
-
-  // Extract unique categories dynamically
-  const categories = useMemo(() => {
-    const unique = ['All', ...new Set(products.map((p) => p.category).filter(Boolean))];
-    return unique;
-  }, [products]);
-
-  // Calculated Stats
-  const totalInventoryValue = useMemo(() => {
-    return products.reduce((sum, p) => sum + (Number(p.price || 0) * Number(p.stock || 1)), 0);
-  }, [products]);
-
-  const totalStockItems = useMemo(() => {
-    return products.reduce((sum, p) => sum + Number(p.stock || 0), 0);
-  }, [products]);
-
-  // Filtered & Sorted Products
   const filteredProducts = useMemo(() => {
-    return products
-      .filter((product) => {
-        const matchesSearch =
-          product.title?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-          product.brand?.toLowerCase().includes(searchTerm.toLowerCase());
-        const matchesCategory =
-          selectedCategory === 'All' || product.category === selectedCategory;
-        return matchesSearch && matchesCategory;
-      })
-      .sort((a, b) => {
-        if (sortBy === 'price-low') return Number(a.price) - Number(b.price);
-        if (sortBy === 'price-high') return Number(b.price) - Number(a.price);
-        if (sortBy === 'stock') return Number(b.stock) - Number(a.stock);
-        return 0;
-      });
-  }, [products, searchTerm, selectedCategory, sortBy]);
+    return products.filter((p) => {
+      const matchesSearch =
+        p.title?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        p.brand?.toLowerCase().includes(searchTerm.toLowerCase());
+      const matchesCategory =
+        selectedCategory === 'All' || p.category === selectedCategory;
+      return matchesSearch && matchesCategory;
+    });
+  }, [products, searchTerm, selectedCategory]);
 
-  // Handle Product Delete
-  const handleDelete = (id, title) => {
-    Swal.fire({
-      title: 'Are you sure?',
-      text: `Do you want to delete "${title}"?`,
+  const totalStockItems = useMemo(
+    () => products.reduce((sum, p) => sum + Number(p.stock ?? 0), 0),
+    [products]
+  );
+
+  const totalInventoryValue = useMemo(
+    () =>
+      products.reduce(
+        (sum, p) => sum + Number(p.price ?? 0) * Number(p.stock ?? 0),
+        0
+      ),
+    [products]
+  );
+
+  const handleDelete = async (id, title) => {
+    const res = await Swal.fire({
+      title: 'Delete product?',
+      text: `Remove "${title}" from catalog?`,
       icon: 'warning',
       showCancelButton: true,
-      confirmButtonColor: '#f43f5e',
-      cancelButtonColor: '#334155',
-      confirmButtonText: 'Yes, Delete',
-      background: '#0f172a',
-      color: '#f8fafc',
-    }).then((result) => {
-      if (result.isConfirmed) {
-        const token = localStorage.getItem('access-token');
-
-        axios
-          .delete(`http://localhost:4000/products/${id}`, {
-            headers: {
-              Authorization: `Bearer ${token}`,
-            },
-          })
-          .then((res) => {
-            if (res.data.deletedCount > 0) {
-              Swal.fire({
-                title: 'Deleted!',
-                text: 'Product has been removed.',
-                icon: 'success',
-                background: '#0f172a',
-                color: '#f8fafc',
-                confirmButtonColor: '#6366f1',
-              });
-
-              setProducts((prev) => prev.filter((item) => item._id !== id));
-            }
-          })
-          .catch((err) => {
-            console.error('Delete error:', err);
-            Swal.fire({
-              title: 'Error!',
-              text: 'Failed to delete product.',
-              icon: 'error',
-              background: '#0f172a',
-              color: '#f8fafc',
-            });
-          });
-      }
+      confirmButtonColor: '#e11d48',
+      background: '#18181b',
+      color: '#f4f4f5',
     });
+
+    if (!res.isConfirmed) return;
+
+    try {
+      await axiosSecure.delete(`/api/products/${id}`);
+      toast.success('Product deleted');
+      queryClient.invalidateQueries({ queryKey: ['sellerProducts'] });
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Delete failed');
+    }
   };
 
-  if (loading) {
-    return (
-      <div className="flex justify-center items-center min-h-[500px]">
-        <div className="relative flex items-center justify-center">
-          <div className="w-12 h-12 rounded-full border-4 border-indigo-500/20 border-t-indigo-500 animate-spin"></div>
-        </div>
-      </div>
-    );
-  }
+  const handleEditSave = async (e) => {
+    e.preventDefault();
+    if (!editingProduct) return;
+    setSavingEdit(true);
+
+    try {
+      await axiosSecure.patch(`/api/products/${editingProduct._id}`, {
+        title: editingProduct.title,
+        brand: editingProduct.brand,
+        category: editingProduct.category,
+        price: Number(editingProduct.price),
+        stock: Number(editingProduct.stock),
+        description: editingProduct.description,
+      });
+      toast.success('Product updated');
+      setEditingProduct(null);
+      queryClient.invalidateQueries({ queryKey: ['sellerProducts'] });
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Update failed');
+    } finally {
+      setSavingEdit(false);
+    }
+  };
+
+  if (isLoading) return <Loading />;
 
   return (
-    <div className="w-full min-h-screen py-6 px-3 sm:px-6 lg:px-8 text-slate-100">
-      <div className="max-w-7xl mx-auto space-y-8">
-        
-        {/* Top Header & Overview Stats */}
-        <div className="space-y-6">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-slate-800/80">
-            <div>
-              <div className="inline-flex items-center gap-2 px-3 py-1 text-xs font-semibold text-indigo-400 bg-indigo-500/10 border border-indigo-500/20 rounded-full mb-2">
-                <span className="w-2 h-2 rounded-full bg-indigo-400 animate-pulse"></span>
-                Seller Inventory Hub
-              </div>
-              <h1 className="text-3xl font-extrabold text-slate-100 tracking-tight">
-                My Products Catalog
-              </h1>
-              <p className="text-slate-400 text-xs sm:text-sm mt-1">
-                Manage listings published under seller account <span className="text-indigo-400 font-medium">{user?.email}</span>
-              </p>
-            </div>
-
-            {/* Quick Stat Badges */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-              <div className="bg-slate-900/80 border border-slate-800/80 p-3.5 rounded-2xl backdrop-blur-md">
-                <span className="text-[11px] text-slate-400 font-medium uppercase tracking-wider block">Total Items</span>
-                <span className="text-xl font-extrabold text-indigo-400">{products.length}</span>
-              </div>
-              <div className="bg-slate-900/80 border border-slate-800/80 p-3.5 rounded-2xl backdrop-blur-md">
-                <span className="text-[11px] text-slate-400 font-medium uppercase tracking-wider block">Total Stock</span>
-                <span className="text-xl font-extrabold text-emerald-400">{totalStockItems} pcs</span>
-              </div>
-              <div className="col-span-2 sm:col-span-1 bg-slate-900/80 border border-slate-800/80 p-3.5 rounded-2xl backdrop-blur-md">
-                <span className="text-[11px] text-slate-400 font-medium uppercase tracking-wider block">Est. Value</span>
-                <span className="text-xl font-extrabold text-amber-400">৳{totalInventoryValue.toLocaleString()}</span>
-              </div>
-            </div>
-          </div>
-
-          {/* Search, Category Filters & Sort Controls */}
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-slate-900/60 border border-slate-800/80 p-4 rounded-2xl backdrop-blur-xl">
-            
-            {/* Live Search Input */}
-            <div className="relative flex-1 max-w-md">
-              <svg className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-              </svg>
-              <input
-                type="text"
-                placeholder="Search product title or brand..."
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full bg-slate-950/60 border border-slate-800 rounded-xl pl-10 pr-4 py-2 text-xs sm:text-sm text-slate-200 placeholder-slate-500 focus:outline-none focus:border-indigo-500 transition-colors"
-              />
-            </div>
-
-            {/* Filter Tabs & Sorting */}
-            <div className="flex flex-wrap items-center gap-3">
-              
-              {/* Category Pills */}
-              <div className="flex items-center gap-1.5 overflow-x-auto pb-1 lg:pb-0 scrollbar-none">
-                {categories.map((cat) => (
-                  <button
-                    key={cat}
-                    onClick={() => setSelectedCategory(cat)}
-                    className={`px-3 py-1.5 text-xs font-semibold rounded-xl whitespace-nowrap transition-all duration-200 ${
-                      selectedCategory === cat
-                        ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/30'
-                        : 'bg-slate-950/60 text-slate-400 border border-slate-800 hover:text-slate-200 hover:border-slate-700'
-                    }`}
-                  >
-                    {cat}
-                  </button>
-                ))}
-              </div>
-
-              {/* Sort Dropdown */}
-              <select
-                value={sortBy}
-                onChange={(e) => setSortBy(e.target.value)}
-                className="bg-slate-950/60 border border-slate-800 text-slate-300 text-xs rounded-xl px-3 py-2 focus:outline-none focus:border-indigo-500 cursor-pointer"
-              >
-                <option value="default">Sort by Default</option>
-                <option value="price-low">Price: Low to High</option>
-                <option value="price-high">Price: High to Low</option>
-                <option value="stock">Stock: High to Low</option>
-              </select>
-            </div>
-
-          </div>
+    <div className="space-y-6">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-5 border-b border-zinc-800">
+        <div>
+          <h1 className="text-2xl font-bold text-zinc-100">My Inventory</h1>
+          <p className="text-sm text-zinc-400 mt-1">
+            {products.length} products • {totalStockItems} units • Est. Value ৳
+            {totalInventoryValue.toLocaleString('en-BD')}
+          </p>
         </div>
 
-        {/* Product Cards Grid */}
-        {filteredProducts.length === 0 ? (
-          <div className="text-center py-20 bg-slate-900/40 border border-slate-800/80 rounded-3xl p-8 backdrop-blur-xl">
-            <div className="w-16 h-16 mx-auto mb-4 bg-indigo-500/10 border border-indigo-500/20 rounded-2xl flex items-center justify-center text-indigo-400">
-              <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4" />
-              </svg>
-            </div>
-            <h3 className="text-lg font-bold text-slate-200">No products match your criteria</h3>
-            <p className="text-slate-400 text-xs sm:text-sm mt-1 max-w-md mx-auto">
-              Try adjusting your search query or selecting a different category tab.
-            </p>
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-            {filteredProducts.map((product) => (
-              <div
-                key={product._id}
-                className="bg-slate-900/70 border border-slate-800/90 hover:border-indigo-500/50 rounded-3xl p-4 flex flex-col justify-between transition-all duration-300 hover:shadow-2xl hover:shadow-indigo-500/10 backdrop-blur-xl group"
-              >
-                <div>
-                  {/* Image Frame */}
-                  <div className="relative w-full h-52 bg-slate-950 rounded-2xl overflow-hidden mb-4 border border-slate-800/60">
-                    {product.imageUrl ? (
-                      <img
-                        src={product.imageUrl}
-                        alt={product.title}
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
-                      />
-                    ) : (
-                      <div className="w-full h-full flex flex-col items-center justify-center text-slate-600 text-xs">
-                        <svg className="w-8 h-8 mb-1 opacity-40" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                        </svg>
-                        No image available
-                      </div>
-                    )}
+        <div className="flex flex-wrap gap-3">
+          <input
+            type="text"
+            placeholder="Search title or brand..."
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            className="bg-zinc-900 border border-zinc-800 rounded-lg px-3.5 py-2 text-sm text-zinc-100 focus:outline-none focus:border-indigo-500"
+          />
+          <select
+            value={selectedCategory}
+            onChange={(e) => setSelectedCategory(e.target.value)}
+            className="bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-sm text-zinc-200"
+          >
+            <option value="All">All Categories</option>
+            {PRODUCT_CATEGORIES.map((c) => (
+              <option key={c} value={c}>
+                {c}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
 
-                    {/* Category Badge */}
-                    <div className="absolute top-3 left-3">
-                      <span className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-indigo-300 bg-slate-950/80 border border-indigo-500/30 backdrop-blur-md rounded-lg">
-                        {product.category || 'General'}
-                      </span>
-                    </div>
-
-                    {/* Dynamic Stock Indicator */}
-                    <div className="absolute top-3 right-3">
-                      <span
-                        className={`px-2.5 py-1 text-[10px] font-semibold rounded-lg border backdrop-blur-md ${
-                          Number(product.stock) > 5
-                            ? 'bg-emerald-950/80 text-emerald-300 border-emerald-500/30'
-                            : 'bg-amber-950/80 text-amber-300 border-amber-500/30'
-                        }`}
-                      >
-                        Stock: {product.stock} pcs
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Brand & Meta Info */}
-                  <div className="flex items-center justify-between text-xs mb-1.5">
-                    <span className="text-slate-400 font-medium">
-                      Brand: <strong className="text-slate-200">{product.brand || 'N/A'}</strong>
-                    </span>
-                  </div>
-
-                  {/* Title */}
-                  <h3 className="text-lg font-bold text-slate-100 line-clamp-1 group-hover:text-indigo-400 transition-colors">
+      {filteredProducts.length === 0 ? (
+        <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-12 text-center text-sm text-zinc-400">
+          No matching products found.
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+          {filteredProducts.map((product) => (
+            <div
+              key={product._id}
+              className="bg-zinc-900 border border-zinc-800 rounded-xl overflow-hidden flex flex-col justify-between"
+            >
+              <div>
+                <div className="h-44 bg-zinc-950 relative border-b border-zinc-800">
+                  <img
+                    src={product.imageUrl}
+                    alt={product.title}
+                    className="w-full h-full object-cover"
+                  />
+                  <span className="absolute top-2.5 right-2.5 text-[11px] font-medium px-2 py-0.5 rounded bg-zinc-950/90 border border-zinc-800 text-zinc-200">
+                    Stock: {product.stock}
+                  </span>
+                </div>
+                <div className="p-4 space-y-1">
+                  <p className="text-xs text-indigo-400">
+                    {product.category} • {product.brand}
+                  </p>
+                  <h3 className="font-semibold text-zinc-100 line-clamp-1">
                     {product.title}
                   </h3>
-
-                  {/* Description */}
-                  <p className="text-slate-400 text-xs mt-1.5 line-clamp-2 leading-relaxed">
-                    {product.description || 'No description provided for this product.'}
+                  <p className="text-xs text-zinc-400 line-clamp-2">
+                    {product.description}
                   </p>
                 </div>
-
-                {/* Card Footer Actions */}
-                <div className="mt-6 pt-4 border-t border-slate-800/80 flex items-center justify-between">
-                  <div>
-                    <span className="text-[10px] text-slate-400 uppercase tracking-widest font-semibold block">Price</span>
-                    <span className="text-indigo-400 font-black text-lg">
-                      ৳{Number(product.price || 0).toLocaleString()}
-                    </span>
-                  </div>
-
-                  {/* Action Buttons */}
-                  <div className="flex items-center gap-2">
-                    <button
-                      onClick={() => handleDelete(product._id, product.title)}
-                      className="p-2.5 text-rose-400 hover:text-white bg-rose-500/10 hover:bg-rose-600 border border-rose-500/20 rounded-xl transition-all duration-200 active:scale-95"
-                      title="Delete Product"
-                    >
-                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                      </svg>
-                    </button>
-                  </div>
-                </div>
-
               </div>
-            ))}
-          </div>
-        )}
 
-      </div>
+              <div className="p-4 pt-3 border-t border-zinc-800 flex items-center justify-between">
+                <span className="font-mono font-bold text-zinc-100">
+                  ৳{Number(product.price).toLocaleString('en-BD')}
+                </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => setEditingProduct({ ...product })}
+                    className="p-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200"
+                    title="Edit"
+                  >
+                    <FiEdit2 className="w-4 h-4" />
+                  </button>
+                  <button
+                    onClick={() => handleDelete(product._id, product.title)}
+                    className="p-2 rounded-lg bg-rose-500/10 hover:bg-rose-600 text-rose-400 hover:text-white"
+                    title="Delete"
+                  >
+                    <FiTrash2 className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {editingProduct && (
+        <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
+          <div className="w-full max-w-lg bg-zinc-900 border border-zinc-800 rounded-xl p-6 space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="text-lg font-semibold text-zinc-100">Edit Product</h2>
+              <button
+                onClick={() => setEditingProduct(null)}
+                className="text-zinc-400 hover:text-zinc-100"
+              >
+                <FiX className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleEditSave} className="space-y-3">
+              <input
+                type="text"
+                required
+                value={editingProduct.title}
+                onChange={(e) =>
+                  setEditingProduct({ ...editingProduct, title: e.target.value })
+                }
+                className="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-3.5 py-2 text-sm text-zinc-100"
+              />
+              <div className="grid grid-cols-2 gap-3">
+                <input
+                  type="number"
+                  required
+                  min="1"
+                  value={editingProduct.price}
+                  onChange={(e) =>
+                    setEditingProduct({ ...editingProduct, price: e.target.value })
+                  }
+                  className="bg-zinc-950 border border-zinc-800 rounded-lg px-3.5 py-2 text-sm text-zinc-100"
+                />
+                <input
+                  type="number"
+                  required
+                  min="0"
+                  value={editingProduct.stock}
+                  onChange={(e) =>
+                    setEditingProduct({ ...editingProduct, stock: e.target.value })
+                  }
+                  className="bg-zinc-950 border border-zinc-800 rounded-lg px-3.5 py-2 text-sm text-zinc-100"
+                />
+              </div>
+              <textarea
+                rows={3}
+                required
+                value={editingProduct.description}
+                onChange={(e) =>
+                  setEditingProduct({
+                    ...editingProduct,
+                    description: e.target.value,
+                  })
+                }
+                className="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-3.5 py-2 text-sm text-zinc-100"
+              />
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setEditingProduct(null)}
+                  className="px-4 py-2 text-xs text-zinc-400"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingEdit}
+                  className="px-5 py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium rounded-lg"
+                >
+                  {savingEdit ? 'Saving...' : 'Save Changes'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
