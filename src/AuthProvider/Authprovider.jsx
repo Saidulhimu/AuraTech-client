@@ -1,5 +1,4 @@
-import { createContext, useEffect, useState } from "react";
-import { app } from "../firebase-config/firebase";
+import { useCallback, useEffect, useState } from 'react';
 import {
   getAuth,
   createUserWithEmailAndPassword,
@@ -9,10 +8,12 @@ import {
   signInWithPopup,
   onAuthStateChanged,
   updateProfile,
-} from "firebase/auth";
-import axios from "axios";
-
-export const AuthContext = createContext(null);
+  sendPasswordResetEmail,
+} from 'firebase/auth';
+import { app } from '../firebase-config/firebase';
+import axiosPublic from '../api/axiosPublic';
+import { registerUnauthorizedHandler } from '../api/axiosSecure';
+import { AuthContext } from '../context/authContext';
 
 const auth = getAuth(app);
 const googleProvider = new GoogleAuthProvider();
@@ -20,6 +21,15 @@ const googleProvider = new GoogleAuthProvider();
 const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
+
+  const exchangeFirebaseTokenForJWT = useCallback(async (firebaseUser) => {
+    const idToken = await firebaseUser.getIdToken();
+    const { data } = await axiosPublic.post('/api/auth/jwt', { idToken });
+    if (data?.token) {
+      localStorage.setItem('access-token', data.token);
+    }
+    return data?.token;
+  }, []);
 
   const createUser = (email, password) => {
     setLoading(true);
@@ -36,46 +46,60 @@ const AuthProvider = ({ children }) => {
     return signInWithPopup(auth, googleProvider);
   };
 
-  const logOut = () => {
-    setLoading(true);
-    return signOut(auth);
+  const resetPassword = (email) => {
+    return sendPasswordResetEmail(auth, email);
   };
 
-  const updateUserProfile = (name, photoURL) => {
-    return updateProfile(auth.currentUser, {
+  const logOut = useCallback(async () => {
+    setLoading(true);
+    localStorage.removeItem('access-token');
+    try {
+      await signOut(auth);
+    } finally {
+      setUser(null);
+      setLoading(false);
+    }
+  }, []);
+
+  const updateUserProfile = async (name, photoURL) => {
+    if (!auth.currentUser) return;
+    await updateProfile(auth.currentUser, {
       displayName: name,
-      photoURL: photoURL,
-    }).then(() => {
-      setUser({ ...auth.currentUser });
+      ...(photoURL ? { photoURL } : {}),
     });
+    await auth.currentUser.reload();
+    setUser(auth.currentUser);
   };
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
-      setUser(currentUser);
+    registerUnauthorizedHandler(async () => {
+      localStorage.removeItem('access-token');
+      await signOut(auth);
+    });
+  }, []);
+
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
       if (currentUser) {
-        axios
-          .post(`http://localhost:4000/authentication`, {
-            email: currentUser.email,
-          })
-          .then((data) => {
-            if (data?.data?.token) {
-              localStorage.setItem("access-token", data.data.token);
-              setLoading(false);
-            }
-          })
-          .catch((error) => {
-            console.error("JWT Error:", error);
-            setLoading(false);
-          });
+        try {
+          await exchangeFirebaseTokenForJWT(currentUser);
+          setUser(currentUser);
+        } catch (error) {
+          console.error('JWT exchange failed:', error);
+          localStorage.removeItem('access-token');
+          setUser(currentUser);
+        } finally {
+          setLoading(false);
+        }
       } else {
-        localStorage.removeItem("access-token");
+        localStorage.removeItem('access-token');
+        setUser(null);
         setLoading(false);
       }
     });
 
     return () => unsubscribe();
-  }, []);
+  }, [exchangeFirebaseTokenForJWT]);
 
   const authInfo = {
     user,
@@ -83,19 +107,14 @@ const AuthProvider = ({ children }) => {
     setLoading,
     createUser,
     loginUser,
-    Login: loginUser,
     googleLogin,
-    GoogleLogin: googleLogin,
     logOut,
-    Logout: logOut,
+    resetPassword,
     updateUserProfile,
+    exchangeFirebaseTokenForJWT,
   };
 
-  return (
-    <AuthContext.Provider value={authInfo}>
-      {children}
-    </AuthContext.Provider>
-  );
+  return <AuthContext.Provider value={authInfo}>{children}</AuthContext.Provider>;
 };
 
 export default AuthProvider;
