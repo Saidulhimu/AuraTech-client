@@ -1,83 +1,103 @@
 import { Link } from 'react-router-dom';
+import { FiGrid, FiHeart, FiLogOut, FiPackage, FiUser } from 'react-icons/fi';
 import useAuth from '../../hooks/useAuth';
+import useUserData from '../../hooks/useUserData';
 
 const UserDropdown = () => {
   const { user, logOut } = useAuth();
+  const { userData } = useUserData();
 
-  const handleLogout = () => {
-    logOut()
-      .then(() => {
-        // Successful logout
-      })
-      .catch((err) => console.error(err));
-  };
-
-
-  const userInitial = user?.displayName ? user.displayName.slice(0, 2).toUpperCase() : "US";
+  const userInitial = user?.displayName
+    ? user.displayName.slice(0, 2).toUpperCase()
+    : 'AT';
 
   return (
     <div className="dropdown dropdown-end z-50">
-      {/* Avatar Button */}
       <div
         tabIndex={0}
         role="button"
-        className="btn btn-ghost btn-circle avatar hover:scale-105 transition-transform"
+        className="w-9 h-9 rounded-full ring-1 ring-zinc-700 hover:ring-indigo-500 overflow-hidden flex items-center justify-center bg-indigo-600 transition-all cursor-pointer"
       >
-        <div className="w-10 h-10 rounded-full ring-2 ring-indigo-500/50 p-0.5 overflow-hidden flex items-center justify-center bg-indigo-600">
-          {user?.photoURL ? (
-            <img
-              src={user.photoURL}
-              alt={user?.displayName || "Aura Tech User"}
-              referrerPolicy="no-referrer" 
-              className="rounded-full object-cover w-full h-full"
-            />
-          ) : (
-            <span className="text-white font-bold text-sm tracking-wider">
-              {userInitial}
-            </span>
-          )}
-        </div>
+        {user?.photoURL ? (
+          <img
+            src={user.photoURL}
+            alt={user?.displayName || 'User'}
+            referrerPolicy="no-referrer"
+            className="w-full h-full object-cover"
+          />
+        ) : (
+          <span className="text-white font-semibold text-xs">{userInitial}</span>
+        )}
       </div>
 
-      {/* Dropdown Content */}
       <ul
         tabIndex={0}
-        className="menu menu-sm dropdown-content mt-3 z-[1] p-3 shadow-2xl bg-base-100 rounded-2xl w-60 border border-base-200/80 gap-1"
+        className="menu menu-sm dropdown-content mt-3 z-50 p-2 shadow-xl bg-zinc-900 rounded-xl w-60 border border-zinc-800 gap-1"
       >
-        {/* User Info Header */}
-        <li className="px-3 py-2 border-b border-base-200 mb-1 pointer-events-none">
-          <p className="font-semibold text-slate-200 truncate">
-            {user?.displayName || "User Name"}
+        <li className="px-3 py-2 border-b border-zinc-800 mb-1 pointer-events-none">
+          <p className="font-semibold text-zinc-100 truncate text-xs">
+            {user?.displayName || userData?.name || 'AuraTech User'}
           </p>
-          <p className="text-xs text-slate-400 truncate">
-            {user?.email || "user@example.com"}
-          </p>
+          <p className="text-[11px] text-zinc-400 truncate">{user?.email}</p>
+          {userData?.role && (
+            <span className="mt-1 inline-block text-[10px] uppercase tracking-wider font-semibold text-indigo-400">
+              {userData.role}
+            </span>
+          )}
         </li>
 
-        {/* Links */}
         <li>
-          <Link to="/dashboard/overview" className="py-2 hover:bg-indigo-500/10 hover:text-indigo-400 rounded-lg font-medium">
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              
-            </svg>
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a２ ２ 0 01-２ ２H6a２ ２ 0 01-２-２v-２zM14 16a２ ２ 0 01２-２h２a２ ２ 0 ０１２ ２v２a２ ２ 0 ０１-２ ２h-２a２ ２ 0 ０１-２-２v-２z" />
+          <Link
+            to="/dashboard/overview"
+            className="flex items-center gap-2.5 py-2 text-zinc-200 hover:bg-zinc-800 rounded-lg text-xs"
+          >
+            <FiGrid className="w-4 h-4 text-zinc-400" />
             Dashboard
           </Link>
         </li>
 
+        {userData?.role === 'buyer' && (
+          <>
+            <li>
+              <Link
+                to="/dashboard/my-orders"
+                className="flex items-center gap-2.5 py-2 text-zinc-200 hover:bg-zinc-800 rounded-lg text-xs"
+              >
+                <FiPackage className="w-4 h-4 text-zinc-400" />
+                My Orders
+              </Link>
+            </li>
+            <li>
+              <Link
+                to="/dashboard/wishlist"
+                className="flex items-center gap-2.5 py-2 text-zinc-200 hover:bg-zinc-800 rounded-lg text-xs"
+              >
+                <FiHeart className="w-4 h-4 text-zinc-400" />
+                Wishlist
+              </Link>
+            </li>
+          </>
+        )}
 
-        <div className="my-1 border-t border-base-200"></div>
+        <li>
+          <Link
+            to="/dashboard/profile"
+            className="flex items-center gap-2.5 py-2 text-zinc-200 hover:bg-zinc-800 rounded-lg text-xs"
+          >
+            <FiUser className="w-4 h-4 text-zinc-400" />
+            Profile Settings
+          </Link>
+        </li>
 
-        {/* Logout Button */}
+        <div className="my-1 border-t border-zinc-800" />
+
         <li>
           <button
-            onClick={handleLogout}
-            className="py-2 text-rose-400 hover:bg-rose-500/10 hover:text-rose-300 rounded-lg font-medium"
+            onClick={logOut}
+            className="flex items-center gap-2.5 py-2 text-rose-400 hover:bg-rose-500/10 rounded-lg text-xs font-medium"
           >
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
-            </svg>
-            Logout
+            <FiLogOut className="w-4 h-4" />
+            Sign Out
           </button>
         </li>
       </ul>

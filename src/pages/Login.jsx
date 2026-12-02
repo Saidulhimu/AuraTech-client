@@ -1,16 +1,22 @@
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import toast from 'react-hot-toast';
 import useAuth from '../hooks/useAuth';
-import GoogleLogin from '../components/login-registration/googleLogin';
+import GoogleLogin from '../components/login-registration/GoogleLogin';
 
 const Login = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
-  const [loading, setLoading] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [resetOpen, setResetOpen] = useState(false);
+  const [resetEmail, setResetEmail] = useState('');
+  const [resetSending, setResetSending] = useState(false);
 
   const navigate = useNavigate();
-  const { loginUser } = useAuth();
+  const location = useLocation();
+  const from = location.state?.from?.pathname || '/';
+  const { loginUser, resetPassword } = useAuth();
 
   const {
     register,
@@ -23,143 +29,128 @@ const Login = () => {
       case 'auth/user-not-found':
       case 'auth/wrong-password':
       case 'auth/invalid-credential':
-        return 'Invalid email or password. Please try again.';
+        return 'Invalid email or password.';
       case 'auth/too-many-requests':
-        return 'Access temporarily blocked due to many failed attempts. Try later.';
+        return 'Too many failed attempts. Please try again later.';
       case 'auth/network-request-failed':
-        return 'Network error. Please check your internet connection.';
+        return 'Network error. Check your internet connection.';
       default:
-        return 'Failed to log in. Please check your credentials.';
+        return 'Sign in failed. Please check your credentials.';
     }
   };
 
-  const onSubmit = (data) => {
+  const onSubmit = async (data) => {
     setError('');
-    setLoading(true);
+    setSubmitting(true);
+    try {
+      await loginUser(data.email, data.password);
+      toast.success('Signed in successfully');
+      navigate(from, { replace: true });
+    } catch (err) {
+      setError(getErrorMessage(err.code));
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
-    loginUser(data.email, data.password)
-      .then(() => {
-        setLoading(false);
-        navigate('/');
-      })
-      .catch((err) => {
-        setLoading(false);
-        setError(getErrorMessage(err.code));
-      });
+  const handlePasswordReset = async (e) => {
+    e.preventDefault();
+    if (!resetEmail.trim()) return;
+    setResetSending(true);
+    try {
+      await resetPassword(resetEmail.trim());
+      toast.success('Password reset email sent. Check your inbox.');
+      setResetOpen(false);
+      setResetEmail('');
+    } catch (err) {
+      toast.error(err.message || 'Could not send reset email');
+    } finally {
+      setResetSending(false);
+    }
   };
 
   return (
-    <div className="min-h-[90vh] flex items-center justify-center p-4 sm:p-6 lg:p-8">
-      <div className="w-full max-w-5xl min-h-[580px] grid grid-cols-1 lg:grid-cols-2 rounded-3xl overflow-hidden bg-slate-900/90 border border-slate-800 shadow-2xl shadow-indigo-500/10 backdrop-blur-2xl transition-all duration-500">
-
-        {/* LEFT SIDE: Banner Section */}
-        <div className="relative hidden lg:flex flex-col justify-between p-8 xl:p-10 bg-gradient-to-br from-indigo-950/80 via-slate-900 to-slate-950 border-r border-slate-800 overflow-hidden">
-          <div className="absolute top-0 left-0 -translate-x-12 -translate-y-12 w-64 h-64 bg-indigo-600/15 rounded-full blur-3xl"></div>
-          <div className="absolute bottom-0 right-0 translate-x-12 translate-y-12 w-64 h-64 bg-purple-600/15 rounded-full blur-3xl"></div>
-
-          <div className="relative z-10">
-            <span className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-indigo-500/10 border border-indigo-500/30 text-indigo-400 text-xs font-semibold uppercase tracking-widest backdrop-blur-md">
-              <span className="w-2 h-2 rounded-full bg-indigo-400 animate-ping"></span>
-              Aura Tech
+    <div className="min-h-[85vh] flex items-center justify-center p-4 sm:p-6">
+      <div className="w-full max-w-4xl grid grid-cols-1 lg:grid-cols-2 rounded-2xl overflow-hidden bg-zinc-900 border border-zinc-800">
+        <div className="hidden lg:flex flex-col justify-between p-8 bg-zinc-950 border-r border-zinc-800">
+          <div>
+            <span className="text-xs font-semibold uppercase tracking-widest text-indigo-400">
+              AuraTech Account
             </span>
           </div>
 
-          <div className="relative z-10 my-auto py-4">
-            <div className="relative w-full h-48 sm:h-52 mb-6 rounded-2xl overflow-hidden border border-slate-800/80 group shadow-xl bg-slate-950">
-              <img
-                src="/logo.jpg"
-                alt="AuraTech Logo Banner"
-                className="w-full h-full object-cover transform group-hover:scale-105 transition-transform duration-700 ease-out"
-              />
-            </div>
-
-            <h1 className="text-3xl font-extrabold text-white tracking-tight leading-tight">
-              Power Your Lifestyle With <span className="bg-gradient-to-r from-indigo-400 to-purple-400 bg-clip-text text-transparent">AuraTech</span>
+          <div className="space-y-4">
+            <img
+              src="/logo.jpg"
+              alt="AuraTech"
+              className="w-full h-44 object-cover rounded-xl border border-zinc-800"
+            />
+            <h1 className="text-2xl font-bold text-zinc-100 leading-snug">
+              Track orders, save wishlists, and manage hardware listings.
             </h1>
-            <p className="mt-3 text-slate-400 text-xs leading-relaxed">
-              Log in to unlock custom tech recommendations, order tracking, and priority support for all premium gadgets.
+            <p className="text-xs text-zinc-400 leading-relaxed">
+              Sign in with your verified email or Google account to continue to checkout or open your dashboard.
             </p>
           </div>
 
-          <div className="relative z-10 pt-5 border-t border-slate-800/80 flex items-center justify-between text-slate-400 text-xs">
-            <div>
-              <p className="font-bold text-white text-base">10k+</p>
-              <p className="text-[11px] text-slate-500">Active Users</p>
-            </div>
-            <div className="h-8 w-[1px] bg-slate-800"></div>
-            <div>
-              <p className="font-bold text-white text-base">100%</p>
-              <p className="text-[11px] text-slate-500">Authentic Products</p>
-            </div>
-            <div className="h-8 w-[1px] bg-slate-800"></div>
-            <div>
-              <p className="font-bold text-white text-base">24/7</p>
-              <p className="text-[11px] text-slate-500">Tech Support</p>
-            </div>
-          </div>
+          <p className="text-xs text-zinc-500">
+            Official Warranty • Verified Sellers • Nationwide Delivery
+          </p>
         </div>
 
-        {/* RIGHT SIDE: Form Section */}
-        <div className="p-8 sm:p-10 xl:p-12 flex flex-col justify-center bg-slate-900/60">
-          <div className="max-w-md w-full mx-auto space-y-6">
-
+        <div className="p-6 sm:p-10 flex flex-col justify-center">
+          <div className="max-w-sm w-full mx-auto space-y-5">
             <div>
-              <h2 className="text-2xl font-bold text-white tracking-tight">Welcome Back</h2>
-              <p className="text-xs text-slate-400 mt-1">
-                Enter your verified credentials to access your account.
+              <h2 className="text-2xl font-bold text-zinc-100">Sign In</h2>
+              <p className="text-xs text-zinc-400 mt-1">
+                Enter your email and password to access your account.
               </p>
             </div>
 
             {error && (
-              <div className="bg-rose-500/10 border border-rose-500/30 text-rose-400 p-3 rounded-xl text-xs font-medium text-center transition-all animate-fade-in">
+              <div className="bg-rose-500/10 border border-rose-500/30 text-rose-400 p-3 rounded-lg text-xs">
                 {error}
               </div>
             )}
 
             <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2">
-                  E-Mail Address
+                <label className="block text-xs font-medium text-zinc-300 mb-1.5">
+                  Email Address
                 </label>
-                <div className="relative">
-                  <input
-                    type="email"
-                    placeholder="Enter your E-Mail"
-                    {...register('email', { required: 'Email is required' })}
-                    className="w-full bg-slate-950/90 border border-slate-800 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 rounded-xl px-4 py-3 text-sm text-slate-200 focus:outline-none transition-all pl-10"
-                  />
-                  <svg className="w-4 h-4 text-slate-500 absolute left-3.5 top-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M16 12a4 4 0 10-8 0 4 4 0 008 0zm0 0v1.5a2.5 2.5 0 005 0V12a9 9 0 10-9 9m4.5-1.206a8.959 8.959 0 01-4.5 1.207" />
-                  </svg>
-                </div>
+                <input
+                  type="email"
+                  placeholder="you@example.com"
+                  {...register('email', { required: 'Email is required' })}
+                  className="w-full bg-zinc-950 border border-zinc-800 focus:border-indigo-500 rounded-lg px-3.5 py-2.5 text-sm text-zinc-100 focus:outline-none"
+                />
                 {errors.email && (
                   <p className="text-rose-400 text-xs mt-1">{errors.email.message}</p>
                 )}
               </div>
 
               <div>
-                <div className="flex justify-between items-center mb-2">
-                  <label className="text-xs font-semibold text-slate-300 uppercase tracking-wider">
-                    Password
-                  </label>
-                  <a href="#" className="text-xs text-indigo-400 hover:text-indigo-300 font-medium transition-colors">
-                    Forgot Password?
-                  </a>
+                <div className="flex justify-between items-center mb-1.5">
+                  <label className="text-xs font-medium text-zinc-300">Password</label>
+                  <button
+                    type="button"
+                    onClick={() => setResetOpen(true)}
+                    className="text-xs text-indigo-400 hover:underline"
+                  >
+                    Forgot password?
+                  </button>
                 </div>
                 <div className="relative">
                   <input
                     type={showPassword ? 'text' : 'password'}
-                    placeholder="••••••••"
+                    placeholder="Enter password"
                     {...register('password', { required: 'Password is required' })}
-                    className="w-full bg-slate-950/90 border border-slate-800 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 rounded-xl px-4 py-3 text-sm text-slate-200 focus:outline-none transition-all pl-10 pr-12"
+                    className="w-full bg-zinc-950 border border-zinc-800 focus:border-indigo-500 rounded-lg px-3.5 py-2.5 pr-12 text-sm text-zinc-100 focus:outline-none"
                   />
-                  <svg className="w-4 h-4 text-slate-500 absolute left-3.5 top-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-                  </svg>
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3.5 top-3.5 text-slate-500 hover:text-slate-300 text-xs font-semibold select-none"
+                    className="absolute right-3 top-2.5 text-zinc-500 hover:text-zinc-300 text-xs"
                   >
                     {showPassword ? 'Hide' : 'Show'}
                   </button>
@@ -171,38 +162,70 @@ const Login = () => {
 
               <button
                 type="submit"
-                disabled={loading}
-                className="w-full bg-gradient-to-r from-indigo-600 to-indigo-500 hover:from-indigo-500 hover:to-indigo-400 active:scale-[0.99] text-white font-semibold py-3 rounded-xl transition-all text-sm shadow-lg shadow-indigo-600/25 mt-2 disabled:opacity-50"
+                disabled={submitting}
+                className="w-full bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white font-semibold py-2.5 rounded-lg text-sm transition-colors"
               >
-                {loading ? 'Logging In...' : 'Log In'}
+                {submitting ? 'Signing in...' : 'Sign In'}
               </button>
             </form>
 
-            <div className="relative my-4">
+            <div className="relative py-2">
               <div className="absolute inset-0 flex items-center">
-                <div className="w-full border-t border-slate-800"></div>
+                <div className="w-full border-t border-zinc-800" />
               </div>
-              <div className="relative flex justify-center text-xs uppercase">
-                <span className="bg-slate-900 px-3 text-slate-500 font-medium">Or Login With</span>
+              <div className="relative flex justify-center text-xs">
+                <span className="bg-zinc-900 px-3 text-zinc-500">Or</span>
               </div>
             </div>
 
-            {/* Reusable Google Login Component */}
-            <GoogleLogin onError={(err) => setError(getErrorMessage(err.code))} />
+            <GoogleLogin onError={(err) => setError(getErrorMessage(err?.code))} />
 
-            <div className="text-center pt-2">
-              <p className="text-xs text-slate-400">
-                Don't have an account?{' '}
-                <Link to="/register" className="text-indigo-400 hover:text-indigo-300 font-bold underline underline-offset-4 transition-colors">
-                  Create an Account
-                </Link>
-              </p>
-            </div>
-
+            <p className="text-center text-xs text-zinc-400 pt-1">
+              New to AuraTech?{' '}
+              <Link to="/register" className="text-indigo-400 hover:underline font-medium">
+                Create an account
+              </Link>
+            </p>
           </div>
         </div>
-
       </div>
+
+      {resetOpen && (
+        <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
+          <div className="w-full max-w-sm bg-zinc-900 border border-zinc-800 rounded-xl p-6 space-y-4">
+            <h3 className="text-base font-semibold text-zinc-100">Reset Password</h3>
+            <p className="text-xs text-zinc-400">
+              Enter your account email to receive a Firebase password reset link.
+            </p>
+            <form onSubmit={handlePasswordReset} className="space-y-3">
+              <input
+                type="email"
+                required
+                value={resetEmail}
+                onChange={(e) => setResetEmail(e.target.value)}
+                placeholder="you@example.com"
+                className="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-3.5 py-2.5 text-sm text-zinc-100 focus:outline-none focus:border-indigo-500"
+              />
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setResetOpen(false)}
+                  className="px-4 py-2 text-xs text-zinc-400 hover:text-zinc-100"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={resetSending}
+                  className="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium rounded-lg"
+                >
+                  {resetSending ? 'Sending...' : 'Send Link'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

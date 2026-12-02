@@ -1,85 +1,63 @@
+import { Link } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import { FiArrowRight } from 'react-icons/fi';
+import axiosPublic from '../../api/axiosPublic';
 import ProductCard from '../ProductCard';
-
-const productsData = [
-    {
-    id: 2,
-    name: "Samsung Galaxy S24 Ultra",
-    price: 142999,
-    category: "Smartphones",
-    tag: "Hot",
-    rating: 4.9,
-    image: "https://images.unsplash.com/photo-1610945265064-0e34e5519bbf?auto=format&fit=crop&w=600&q=80",
-  },
-  {
-    id: 11,
-    name: "Amazfit GTR 4 Smart Fitness Watch",
-    price: 18500,
-    category: "Wearables",
-    tag: "Value Choice",
-    rating: 4.5,
-    image: "https://images.unsplash.com/photo-1508685096489-7aacd43bd3b1?auto=format&fit=crop&w=600&q=80",
-  },
-  {
-    id: 12,
-    name: "Logitech Master 3S Wireless Mouse",
-    price: 3200,
-    category: "Accessories",
-    tag: "Pro Choice",
-    rating: 4.9,
-    image: "https://images.unsplash.com/photo-1615663245857-ac93bb7c39e7?auto=format&fit=crop&w=600&q=80",
-  },
-  {
-    id: 13,
-    name: "Keychron K2 Mechanical Keyboard",
-    price: 12500,
-    category: "Accessories",
-    tag: "Best Seller",
-    rating: 4.8,
-    image: "https://images.unsplash.com/photo-1587829741301-dc798b83add3?auto=format&fit=crop&w=600&q=80",
-  },
-  {
-    id: 14,
-    name: "Generic 2.4G Wireless Optical Mouse",
-    price: 3450,
-    category: "Accessories",
-    tag: "Popular",
-    rating: 4.6,
-    image: "https://images.unsplash.com/photo-1527864550417-7fd91fc51a46?auto=format&fit=crop&w=600&q=80",
-  },
-
-  {
-    id: 16,
-    name: "Baseus 100W GaN Fast Wall Charger",
-    price: 4200,
-    category: "Power & Cables",
-    tag: "Hot",
-    rating: 4.7,
-    image: "https://images.unsplash.com/photo-1583863788434-e58a36330cf0?auto=format&fit=crop&w=600&q=80",
-  },
-
-];
+import SkeletonCard from '../SkeletonCard';
 
 const FeatureProducts = () => {
+  const { data: products = [], isLoading } = useQuery({
+    queryKey: ['featuredProducts'],
+    queryFn: async () => {
+      const featuredRes = await axiosPublic.get('/api/products?featured=true&limit=8');
+      if (featuredRes.data?.items?.length > 0) {
+        return featuredRes.data.items;
+      }
+      const latestRes = await axiosPublic.get('/api/products?limit=8&sort=newest');
+      return latestRes.data?.items || [];
+    },
+  });
+
   return (
-    <section className="w-full my-16 max-w-[1440px] px-6 md:px-12 mx-auto">
-      {/* Header Section */}
+    <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
+        <div>
+          <h2 className="text-2xl sm:text-3xl font-bold text-zinc-100 tracking-tight">
+            Featured Hardware
+          </h2>
+          <p className="text-sm text-zinc-400 mt-1">
+            Curated devices and accessories currently in stock.
+          </p>
+        </div>
 
-      <div className="text-center max-w-2xl mx-auto mb-12">
-        
-        <h2 className="text-3xl sm:text-4xl md:text-5xl font-extrabold tracking-tight text-white mt-3">
-          Featured <span className="bg-gradient-to-r from-indigo-400 via-purple-400 to-pink-400 bg-clip-text text-transparent">Products</span>
-        </h2>
-        <p className="text-slate-400 text-xs sm:text-sm mt-3">
-          Explore our top-tier devices curated for seamless productivity and premium build quality.
-        </p>
+        <Link
+          to="/products"
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-indigo-400 hover:text-indigo-300"
+        >
+          View all products
+          <FiArrowRight className="w-4 h-4" />
+        </Link>
       </div>
 
-      {/* Grid List */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
-        {productsData.map((item) => (
-          <ProductCard key={item.id} product={item} />
-        ))}
-      </div>
+      {isLoading ? (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+          {[...Array(4)].map((_, idx) => (
+            <SkeletonCard key={idx} />
+          ))}
+        </div>
+      ) : products.length === 0 ? (
+        <div className="bg-zinc-900/60 border border-zinc-800 rounded-xl p-10 text-center">
+          <p className="text-sm text-zinc-400">
+            No products listed yet. Approved sellers can publish products from the dashboard.
+          </p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+          {products.map((item) => (
+            <ProductCard key={item._id} product={item} />
+          ))}
+        </div>
+      )}
     </section>
   );
 };

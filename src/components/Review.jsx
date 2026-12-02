@@ -1,67 +1,72 @@
+import { FiCheckCircle, FiStar } from 'react-icons/fi';
+
 const Review = ({ review }) => {
-  const { name, role, avatar, rating, comment, product } = review;
+  const {
+    buyerName,
+    name,
+    buyerPhoto,
+    avatar,
+    rating = 5,
+    comment,
+    productTitle,
+    product,
+    verifiedPurchase,
+  } = review;
+
+  const displayName = buyerName || name || 'Customer';
+  const displayProduct = productTitle || product;
+  const displayAvatar = buyerPhoto || avatar;
 
   return (
-    <div className="relative group bg-slate-900/60 backdrop-blur-md border border-slate-800 rounded-2xl p-6 shadow-lg hover:border-purple-500/40 hover:shadow-purple-500/10 transition-all duration-300 flex flex-col justify-between">
-
-      {/* Background Subtle Glow on Hover */}
-      <div className="absolute inset-0 bg-gradient-to-r from-purple-500/5 to-pink-500/5 rounded-2xl opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none" />
-
+    <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-5 flex flex-col justify-between">
       <div>
-        {/* Top Header: Rating & Quote Icon */}
-        <div className="flex items-center justify-between mb-4">
-          <div className="rating rating-xs gap-1">
+        <div className="flex items-center justify-between gap-2 mb-3">
+          <div className="flex items-center gap-0.5 text-amber-400">
             {[...Array(5)].map((_, i) => (
-              <input
+              <FiStar
                 key={i}
-                type="radio"
-                className={`mask mask-star-2 ${i < rating ? 'bg-amber-400' : 'bg-slate-700'
-                  }`}
-                readOnly
-                checked={i < rating}
+                className={`w-3.5 h-3.5 ${
+                  i < Math.round(rating) ? 'fill-current' : 'text-zinc-700'
+                }`}
               />
             ))}
           </div>
-          {/* Rating */}
-          <span className="absolute top-3 right-3 bg-slate-900/90 text-amber-400 text-xs font-bold px-2.5 py-1 rounded-full flex items-center gap-1 shadow-md border border-slate-800">
-            ★ {rating}
-          </span>
+          {verifiedPurchase && (
+            <span className="inline-flex items-center gap-1 text-[11px] text-emerald-400 font-medium">
+              <FiCheckCircle className="w-3 h-3" />
+              Verified
+            </span>
+          )}
         </div>
 
-        {/* Product Tag */}
-        {product && (
-          <span className="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-purple-500/10 text-purple-300 border border-purple-500/20 mb-3">
-            {product}
-          </span>
+        {displayProduct && (
+          <p className="text-xs font-medium text-indigo-400 mb-2 line-clamp-1">
+            {displayProduct}
+          </p>
         )}
 
-        {/* Review Comment */}
-        <p className="text-slate-300 text-sm italic leading-relaxed mb-6">
-          "{comment}"
+        <p className="text-zinc-300 text-sm leading-relaxed mb-5">
+          &ldquo;{comment}&rdquo;
         </p>
       </div>
 
-      {/* User Info */}
-      <div className="flex items-center gap-3 pt-4 border-t border-slate-800/80">
-        <div className="avatar">
-          <div className="w-10 h-10 rounded-full ring-2 ring-purple-500/40 p-[1px]">
-            <img
-              src={avatar}
-              alt={name}
-              className="rounded-full object-cover"
-            />
+      <div className="flex items-center gap-3 pt-3 border-t border-zinc-800">
+        {displayAvatar ? (
+          <img
+            src={displayAvatar}
+            alt={displayName}
+            className="w-9 h-9 rounded-full object-cover bg-zinc-800"
+          />
+        ) : (
+          <div className="w-9 h-9 rounded-full bg-indigo-600/20 text-indigo-300 flex items-center justify-center text-xs font-semibold">
+            {displayName.slice(0, 2).toUpperCase()}
           </div>
-        </div>
+        )}
         <div>
-          <h4 className="font-semibold text-slate-100 text-sm leading-tight">
-            {name}
-          </h4>
-          <span className="text-[11px] text-purple-400/90 font-medium">
-            {role}
-          </span>
+          <h4 className="font-medium text-zinc-100 text-sm">{displayName}</h4>
+          <span className="text-[11px] text-zinc-500">Customer</span>
         </div>
       </div>
-
     </div>
   );
 };
