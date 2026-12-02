@@ -1,4 +1,4 @@
-import { initializeApp } from "firebase/app";
+import { initializeApp } from 'firebase/app';
 
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_apiKey,
@@ -9,5 +9,8 @@ const firebaseConfig = {
   appId: import.meta.env.VITE_appId,
 };
 
+export const isFirebaseConfigured = Boolean(
+  firebaseConfig.apiKey && firebaseConfig.projectId && firebaseConfig.appId
+);
 
-export const app = initializeApp(firebaseConfig);
+export const app = isFirebaseConfigured ? initializeApp(firebaseConfig) : null;

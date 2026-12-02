@@ -47,7 +47,7 @@ const Login = () => {
       toast.success('Signed in successfully');
       navigate(from, { replace: true });
     } catch (err) {
-      setError(getErrorMessage(err.code));
+      setError(err.code ? getErrorMessage(err.code) : err.message);
     } finally {
       setSubmitting(false);
     }
