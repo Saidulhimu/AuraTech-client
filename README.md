@@ -1,16 +1,22 @@
-# React + Vite
+# AuraTech — Consumer Electronics E-Commerce Platform
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Full-stack multi-vendor e-commerce platform built with **React 19, Vite, Tailwind CSS, TanStack Query, Firebase Auth, ImgBB, Stripe, Express 5, and MongoDB**.
 
-Currently, two official plugins are available:
+> Full system & security documentation: [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md)
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Implemented Features
+- **Authentication & Security:** Firebase Email/Google Sign-In + Forgot Password, Firebase ID Token verification -> API JWT exchange, role-based guards (`GuestRoute`, `PrivateRoute`, `SellerRoute`, `RoleRoute`).
+- **Storefront:** DB-driven Featured Products, URL-synced Product Catalog (search, category, brand, price range, in-stock filter, sort, pagination), Product Details with specs table & verified buyer reviews.
+- **Cart & Checkout:** Persistent Cart Drawer + `/cart` page, coupon validation, **Stripe Card Checkout** (`@stripe/react-stripe-js`) & **Cash on Delivery** with atomic stock reservation.
+- **Role Dashboards:**
+  - **Buyer:** Order timeline tracking, printable receipts, wishlist, profile settings.
+  - **Seller:** ImgBB image upload, Add/Edit/Delete inventory, incoming seller order fulfillment, Recharts activity chart.
+  - **Admin:** Seller approval workflow, user role/status management, featured product control, global orders, coupon management.
 
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+## Local Setup
+1. Configure **AuraTech-server**:
+   - Copy `AuraTech-server/.env.example` to `AuraTech-server/.env` and fill in your credentials.
+   - Run `npm install` and `npm run dev`.
+2. Configure **AuraTech-client**:
+   - Copy `.env.example` to `.env.local` and fill in Firebase, ImgBB, Stripe, and `VITE_API_URL=http://localhost:4000`.
+   - Run `npm install` and `npm run dev`.
