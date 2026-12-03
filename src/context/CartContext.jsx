@@ -23,29 +23,31 @@ export const CartProvider = ({ children }) => {
     localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(cartItems));
   }, [cartItems]);
 
-  const addToCart = useCallback((product, quantity = 1) => {
-    if (!product?._id) return;
-    if (Number(product.stock) <= 0) {
-      toast.error('This item is currently out of stock');
-      return;
-    }
+  const addToCart = useCallback(
+    (product, quantity = 1) => {
+      if (!product?._id) return;
+      if (Number(product.stock) <= 0) {
+        toast.error('This item is currently out of stock');
+        return;
+      }
 
-    setCartItems((prev) => {
-      const existing = prev.find((item) => item._id === product._id);
+      const existing = cartItems.find((item) => item._id === product._id);
       if (existing) {
         const nextQty = Math.min(Number(product.stock), existing.quantity + quantity);
         if (nextQty === existing.quantity) {
           toast.error(`Only ${product.stock} units available in stock`);
-          return prev;
+          return;
         }
-        toast.success(`Updated "${product.title}" quantity in cart`);
-        return prev.map((item) =>
-          item._id === product._id ? { ...item, quantity: nextQty } : item
+        setCartItems((prev) =>
+          prev.map((item) =>
+            item._id === product._id ? { ...item, quantity: nextQty } : item
+          )
         );
+        toast.success(`Updated "${product.title}" quantity in cart`);
+        return;
       }
 
-      toast.success(`Added "${product.title}" to cart`);
-      return [
+      setCartItems((prev) => [
         ...prev,
         {
           _id: product._id,
@@ -57,9 +59,11 @@ export const CartProvider = ({ children }) => {
           category: product.category,
           quantity: Math.min(Number(product.stock), Math.max(1, quantity)),
         },
-      ];
-    });
-  }, []);
+      ]);
+      toast.success(`Added "${product.title}" to cart`);
+    },
+    [cartItems]
+  );
 
   const updateQuantity = useCallback((productId, nextQuantity) => {
     setCartItems((prev) =>

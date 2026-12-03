@@ -3,6 +3,7 @@ import { useForm } from 'react-hook-form';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import useAuth from '../hooks/useAuth';
+import { isFirebaseConfigured } from '../firebase-config/firebase';
 import GoogleLogin from '../components/login-registration/GoogleLogin';
 
 const Login = () => {
@@ -107,6 +108,13 @@ const Login = () => {
               </p>
             </div>
 
+            {!isFirebaseConfigured && (
+              <div className="bg-amber-500/10 border border-amber-500/30 text-amber-300 p-3 rounded-lg text-xs">
+                Firebase keys are not set yet. Copy <span className="font-mono">.env.example</span> to{' '}
+                <span className="font-mono">.env.local</span> and add your Firebase config to enable Sign In &amp; Google Login.
+              </div>
+            )}
+
             {error && (
               <div className="bg-rose-500/10 border border-rose-500/30 text-rose-400 p-3 rounded-lg text-xs">
                 {error}
@@ -178,7 +186,14 @@ const Login = () => {
               </div>
             </div>
 
-            <GoogleLogin onError={(err) => setError(getErrorMessage(err?.code))} />
+            <GoogleLogin
+              onError={(err) =>
+                setError(
+                  err?.response?.data?.message ||
+                    (err?.code ? getErrorMessage(err.code) : err?.message || 'Google sign-in failed.')
+                )
+              }
+            />
 
             <p className="text-center text-xs text-zinc-400 pt-1">
               New to AuraTech?{' '}

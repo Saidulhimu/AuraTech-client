@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import useAuth from '../hooks/useAuth';
 import useUserData from '../hooks/useUserData';
+import { isFirebaseConfigured } from '../firebase-config/firebase';
 import axiosSecure from '../api/axiosSecure';
 import GoogleLogin from '../components/login-registration/GoogleLogin';
 
@@ -66,7 +67,8 @@ const Register = () => {
     } catch (err) {
       console.error('Registration error:', err);
       setError(
-        err.response?.data?.message || getErrorMessage(err.code)
+        err.response?.data?.message ||
+          (err.code ? getErrorMessage(err.code) : err.message)
       );
     } finally {
       setSubmitting(false);
@@ -108,6 +110,13 @@ const Register = () => {
                 Fill in your details to set up your account.
               </p>
             </div>
+
+            {!isFirebaseConfigured && (
+              <div className="bg-amber-500/10 border border-amber-500/30 text-amber-300 p-3 rounded-lg text-xs">
+                Firebase keys are not set yet. Copy <span className="font-mono">.env.example</span> to{' '}
+                <span className="font-mono">.env.local</span> and add your Firebase config to enable registration &amp; Google Login.
+              </div>
+            )}
 
             {error && (
               <div className="bg-rose-500/10 border border-rose-500/30 text-rose-400 p-3 rounded-lg text-xs">
@@ -255,7 +264,14 @@ const Register = () => {
               </div>
             </div>
 
-            <GoogleLogin onError={(err) => setError(getErrorMessage(err?.code))} />
+            <GoogleLogin
+              onError={(err) =>
+                setError(
+                  err?.response?.data?.message ||
+                    (err?.code ? getErrorMessage(err.code) : err?.message || 'Google sign-in failed.')
+                )
+              }
+            />
 
             <p className="text-center text-xs text-zinc-400">
               Already have an account?{' '}
